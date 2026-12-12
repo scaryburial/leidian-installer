@@ -215,3 +215,29 @@ systemctl start ui3344
 | 2 | 安装失败 |
 | 3 | 还原失败 |
 | 4 | 体检未通过 |
+
+---
+
+## 十一、怎么确认拿到的是最新版
+
+脚本启动横幅会打印版本号（`ui3344-restore.sh v1.0.0`），也可以直接对哈希：
+
+| 文件 | sha256 |
+|---|---|
+| `recovery/ui3344-restore.sh`（v1.0.0，含 `--from-repo`） | `83bf6816f56c84167b3a0b6060b7fbd86dbcf4450089017ca70a7190b1a61cb9` |
+
+**注意 GitHub raw 有约 5 分钟的 CDN 缓存**：刚 push 完立刻 `curl` raw 链接，可能拿到的还是上一版
+（`?t=时间戳` 绕不过去）。要立刻拿最新版，用 API 并带认证：
+
+```bash
+curl -fsSL -H "Authorization: token <pat>" -H 'Accept: application/vnd.github.raw' \
+  -o ui3344-restore.sh \
+  "https://api.github.com/repos/scaryburial/leidian-installer/contents/recovery/ui3344-restore.sh?ref=main"
+```
+
+不确定拿到的是哪版？看有没有这行（`--from-repo` 配合 `--verify` 的修复）：
+
+```bash
+grep -c 'FROM_REPO" -eq 0' ui3344-restore.sh   # 2 = 新版，1 = 旧版
+```
+
