@@ -668,7 +668,8 @@ main() {
         exit 0
     fi
 
-    if [[ "$DO_VERIFY" -eq 1 && -z "$BACKUP" ]]; then
+    # 只有「单纯体检」才走这里；--from-repo / --backup 要往下走还原流程
+    if [[ "$DO_VERIFY" -eq 1 && -z "$BACKUP" && "$FROM_REPO" -eq 0 ]]; then
         local vrc=0
         verify || vrc=$?
         exit "$vrc"
