@@ -37,6 +37,9 @@ GH_REPO='scaryburial/leidian-panel'
 GH_TAG='v2.4'
 GH_ASSET_PKG='715632204'
 GH_ASSET_SHA='715632430'
+# 状态包所在位置（私有仓库里的 recovery/），--from-repo 时从这里拉
+STATE_REPO="${UI3344_STATE_REPO:-scaryburial/leidian-panel}"
+STATE_PATH="${UI3344_STATE_PATH:-recovery/ui3344-state.tar.gz}"
 
 # ── 运行参数 ────────────────────────────────────────────────────────────────
 BACKUP=''
@@ -50,6 +53,7 @@ PANEL_USER=''
 PANEL_PASS=''
 PANEL_PATH=''
 DNS_MODE='auto'          # auto | off
+FROM_REPO=0
 DO_EXPORT=0
 DO_VERIFY=0
 DRY_RUN=0
@@ -92,7 +96,8 @@ ui3344-restore.sh —— 雷电面板一键导出/还原
   --export              导出当前状态（输出到 /root/ui3344-state-<时间>.tar.gz）
   --out <file>          --export 的输出路径
   --pkg <file>          本地安装包（离线场景）；缺省自动下载 v2.4
-  --gh-token <token>    下载私有仓库安装包用的 GitHub token（或用 UI3344_GH_TOKEN）
+  --gh-token <token>    下载私有仓库安装包/状态包用的 GitHub token（或用 UI3344_GH_TOKEN）
+  --from-repo           不指定本地状态包，直接从私有仓库 recovery/ 拉最新那份
   --port <n>            全新安装时的面板端口（无备份时使用）
   --username/--password 全新安装时的面板账号密码（无备份时使用）
   --web-base-path <p>   全新安装时的面板路径
@@ -619,6 +624,7 @@ parse_args() {
             --out)         OUT_FILE="${2:?}"; shift 2 ;;
             --pkg)         PKG="${2:?}"; shift 2 ;;
             --gh-token)    GH_TOKEN="${2:?}"; shift 2 ;;
+            --from-repo)   FROM_REPO=1; shift ;;
             --port)        PANEL_PORT="${2:?}"; shift 2 ;;
             --username)    PANEL_USER="${2:?}"; shift 2 ;;
             --password)    PANEL_PASS="${2:?}"; shift 2 ;;
@@ -637,7 +643,7 @@ parse_args() {
 
     case "$DNS_MODE" in auto|off) ;; *) die '--dns 只支持 auto / off' ;; esac
 
-    if [[ "$DO_EXPORT" -eq 0 && -z "$BACKUP" && "$DO_VERIFY" -eq 0 ]]; then
+    if [[ "$DO_EXPORT" -eq 0 && -z "$BACKUP" && "$DO_VERIFY" -eq 0 && "$FROM_REPO" -eq 0 ]]; then
         usage; exit 1
     fi
     if [[ -n "$BACKUP" && ! -f "$BACKUP" ]]; then
@@ -666,6 +672,24 @@ main() {
         local vrc=0
         verify || vrc=$?
         exit "$vrc"
+    fi
+
+    # --from-repo：从私有仓库拉状态包
+    if [[ "$FROM_REPO" -eq 1 && -z "$BACKUP" ]]; then
+        [[ -n "$GH_TOKEN" ]] || die '--from-repo 需要 GitHub token：--gh-token 或 UI3344_GH_TOKEN'
+        ensure_python
+        BACKUP='/root/ui3344-state-from-repo.tar.gz'
+        step "从私有仓库拉状态包：${STATE_REPO}/${STATE_PATH}"
+        if ! curl -fsSL --retry 2 --max-time 180 \
+                -H "Authorization: token ${GH_TOKEN}" \
+                -H 'Accept: application/vnd.github.raw' \
+                -o "$BACKUP" \
+                "https://api.github.com/repos/${STATE_REPO}/contents/${STATE_PATH}?ref=main"; then
+            die '状态包下载失败（检查 token 权限，或仓库路径不对）'
+        fi
+        ok "状态包已下载：$BACKUP（$(du -h "$BACKUP" | cut -f1)）"
+        tar tzf "$BACKUP" >/dev/null 2>&1 || die '下载到的文件不是合法 tar.gz'
+        ok '状态包格式校验通过'
     fi
 
     # 还原流程
