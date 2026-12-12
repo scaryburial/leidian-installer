@@ -43,6 +43,21 @@ UI3344_GH_TOKEN=ghp_xxx bash /root/ui3344-restore.sh \
 `UI3344_GH_TOKEN` 只用于从私有仓库下载安装包；如果你已经把
 `ui3344-linux-amd64.tar.gz` 放在 `/root/`，脚本会自动复用，不需要 token。
 
+### 4. 完全自动：连状态包都不用自己拿
+
+状态包推到私有仓库的 `recovery/` 之后，一条命令从头到尾：
+
+```bash
+UI3344_GH_TOKEN=ghp_xxx bash ui3344-restore.sh --from-repo
+```
+
+它会：**从私有仓库拉状态包 → 校验是合法 tar.gz → 装面板 → 导库 → 修 IP → 切 DNS → 体检**。
+
+状态包默认位置：`scaryburial/leidian-panel` 的 `recovery/ui3344-state.tar.gz`。
+换位置用环境变量：`UI3344_STATE_REPO`、`UI3344_STATE_PATH`。
+
+每次重新导出后想同步回仓库，用 GitHub Contents API 覆盖那一个文件即可（约 20KB）。
+
 ### 3. 只想体检
 
 ```bash
@@ -72,7 +87,8 @@ bash ui3344-restore.sh --verify
 | `--backup <file>` | 从状态包还原 |
 | `--verify` | 只体检：服务、面板 HTTPS、订阅输出、入站数、客户端数、subId |
 | `--pkg <file>` | 本地安装包（离线）；缺省自动下 v2.4 |
-| `--gh-token <t>` | 下私有仓库安装包用的 GitHub token（或环境变量 `UI3344_GH_TOKEN`） |
+| `--gh-token <t>` | 下私有仓库安装包/状态包用的 GitHub token（或环境变量 `UI3344_GH_TOKEN`） |
+| `--from-repo` | 不自带状态包，直接从私有仓库 `recovery/` 拉最新那份 |
 | `--port <n>` | 全新安装时的面板端口 |
 | `--username` / `--password` | 全新安装时的面板账号密码 |
 | `--web-base-path <p>` | 全新安装时的面板安全路径 |
